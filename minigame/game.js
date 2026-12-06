@@ -516,7 +516,8 @@
           "openResetConfirm",
           "reviveWithCoins",
           "reviveWithAd",
-          "restart"
+          "restart",
+          "panelClose"
         ];
         for (const b of this.buttons) {
           if (!panelActions.includes(b.action)) continue;
@@ -3891,7 +3892,14 @@
         setPanel("settings");
         break;
       case "panelClose":
-        setPanel("none");
+        // 复活面板的 × = 放弃本局，回到选关界面（showLevelSelect 内部会关闭面板、
+        // 重载当前关并把 session 从 failed 恢复为可再次进入的状态）。
+        // 签到 / 设置面板仍只是关闭面板。
+        if (panel === "revive") {
+          showLevelSelect(session.levelIndex);
+        } else {
+          setPanel("none");
+        }
         break;
       case "signinClaim": {
         const result = profile.signIn();
