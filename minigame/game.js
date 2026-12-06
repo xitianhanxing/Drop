@@ -1221,6 +1221,9 @@
   // src/loading.ts
   var TITLE = "Don't Drop";
   var ADVISORY = "\u5065\u5EB7\u6E38\u620F\u5FE0\u544A\uFF1A\u62B5\u5236\u4E0D\u826F\u6E38\u620F\uFF0C\u62D2\u7EDD\u76D7\u7248\u6E38\u620F\u3002\u6CE8\u610F\u81EA\u6211\u4FDD\u62A4\uFF0C\u8C28\u9632\u53D7\u9A97\u4E0A\u5F53\u3002\u9002\u5EA6\u6E38\u620F\u76CA\u8111\uFF0C\u6C89\u8FF7\u6E38\u620F\u4F24\u8EAB\u3002\u5408\u7406\u5B89\u6392\u65F6\u95F4\uFF0C\u4EAB\u53D7\u5065\u5EB7\u751F\u6D3B\u3002";
+  // 网页版面向海外平台，不显示中国内地法定健康忠告；微信小游戏包保留原文案。
+  // 需要恢复时把 false 改成 true 即可，无需改动其它代码。
+  var SHOW_ADVISORY = false;
   function roundRect2(ctx2, x, y, w, h, r) {
     const rr = Math.max(0, Math.min(r, w / 2, h / 2));
     ctx2.beginPath();
@@ -1277,7 +1280,7 @@
       this.drawTitle();
       this.drawAgeBadge();
       this.drawProgress(pct);
-      this.drawAdvisory();
+      if (SHOW_ADVISORY) this.drawAdvisory();
       ctx2.restore();
     }
     /** 橙金渐变 + 白描边 + 深色投影的立体标题，逐字排版以模拟字间距 */
@@ -1358,8 +1361,8 @@
       roundRect2(ctx2, x, ly, bw, 18 * s, 2 * s);
       ctx2.fill();
       ctx2.fillStyle = "#333333";
-      ctx2.font = `${11 * s}px "Microsoft YaHei", sans-serif`;
-      ctx2.fillText("\u9002\u9F84\u63D0\u793A", x + bw / 2, ly + 9 * s);
+      ctx2.font = `bold ${10 * s}px Arial, sans-serif`;
+      ctx2.fillText("AGES 8+", x + bw / 2, ly + 9 * s);
       ctx2.restore();
     }
     /** 百分比数字 + 青色高光进度条 */
