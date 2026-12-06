@@ -45,6 +45,13 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Assemble site
+        run: |
+          mkdir -p dist/classic
+          mv dist/index.html dist/classic/
+          if [ -d dist/assets ]; then mv dist/assets dist/classic/; fi
+          cp -R minigame/. dist/
+
       - name: Setup Pages
         uses: actions/configure-pages@v6
 

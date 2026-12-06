@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#04121a">
+<link rel="icon" type="image/png" href="./assets/icon.png">
+<title>别掉海里 · Don't Drop</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #04121a; }
+  body {
+    display: flex; align-items: center; justify-content: center;
+    font-family: system-ui, -apple-system, "Microsoft YaHei", sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    touch-action: none; overscroll-behavior: none;
+  }
+  #stage {
+    position: relative; width: 390px; height: 844px; flex: 0 0 auto;
+    transform-origin: center center; overflow: hidden; background: #062734;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .07);
+  }
+  #stage canvas { display: block; position: absolute; left: 0; top: 0; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+(function () {
+  var W = 390, H = 844;
+  var DPR = Math.min(window.devicePixelRatio || 1, 2);
+  var STATUS = 44, HOMEBAR = 34;
+  var MENU = { left: 298, right: 378, top: 48, bottom: 80, width: 80, height: 32 };
+  var stage = document.getElementById('stage');
+  var handlers = {};
+  var canvasCount = 0;
+
+  function winInfo() {
+    return {
+      windowWidth: W, windowHeight: H, pixelRatio: DPR,
+      statusBarHeight: STATUS,
+      safeArea: { left: 0, top: STATUS, right: W, bottom: H - HOMEBAR, width: W, height: H - STATUS - HOMEBAR }
+    };
+  }
+
+  // 模拟微信小游戏运行时：游戏内部始终按 390x844 竖屏坐标系布局
+  window.wx = {
+    getSystemInfoSync: winInfo,
+    getWindowInfo: winInfo,
+    getMenuButtonBoundingClientRect: function () { return Object.assign({}, MENU); },
+    createCanvas: function () {
+      var cv = document.createElement('canvas');
+      if (canvasCount++ === 0) {
+        cv.id = 'game';
+        cv.style.position = 'absolute';
+        cv.style.left = '0';
+        cv.style.top = '0';
+        cv.style.width = W + 'px';
+        cv.style.height = H + 'px';
+        stage.appendChild(cv);
+      }
+      return cv;
+    },
+    createImage: function () { return new Image(); },
+    setStorageSync: function (k, v) { try { localStorage.setItem('wx_' + k, String(v)); } catch (e) {} },
+    getStorageSync: function (k) { try { var v = localStorage.getItem('wx_' + k); return v === null ? '' : v; } catch (e) { return ''; } },
+    removeStorageSync: function (k) { try { localStorage.removeItem('wx_' + k); } catch (e) {} },
+    onTouchStart: function (fn) { handlers.start = fn; },
+    onTouchMove: function (fn) { handlers.move = fn; },
+    onTouchEnd: function (fn) { handlers.end = fn; },
+    onTouchCancel: function (fn) { handlers.cancel = fn; },
+    onHide: function (fn) { handlers.hide = fn; },
+    onShow: function (fn) { handlers.show = fn; },
+    onWindowResize: function (fn) { handlers.resize = fn; },
+    vibrateShort: function () {},
+    createInterstitialAd: function () { return null; },
+    createRewardedVideoAd: function () { return null; }
+  };
+
+  function tx(type, x, y) {
+    var h = handlers[type];
+    if (h) h({ touches: [{ clientX: x, clientY: y, identifier: 0 }] });
+  }
+
+  // 屏幕坐标 -> 游戏内部 390x844 坐标（stage 用 CSS scale 适配窗口）
+  function toLocal(clientX, clientY) {
+    var r = stage.getBoundingClientRect();
+    var s = r.width / W;
+    return { x: (clientX - r.left) / s, y: (clientY - r.top) / s };
+  }
+
+  var dragging = false;
+  stage.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    dragging = true;
+    try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+    var p = toLocal(e.clientX, e.clientY);
+    tx('start', p.x, p.y);
+  });
+  stage.addEventListener('pointermove', function (e) {
+    if (!dragging) return;
+    e.preventDefault();
+    var p = toLocal(e.clientX, e.clientY);
+    tx('move', p.x, p.y);
+  });
+  function finish(e) {
+    if (!dragging) return;
+    dragging = false;
+    e.preventDefault();
+    var p = toLocal(e.clientX, e.clientY);
+    tx('end', p.x, p.y);
+  }
+  stage.addEventListener('pointerup', finish);
+  stage.addEventListener('pointercancel', finish);
+  stage.addEventListener('lostpointercapture', function () {
+    if (dragging) { dragging = false; tx('end', 0, 0); }
+  });
+  stage.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  // 桌面端键盘：模拟一次滑动，方向沿用游戏的屏幕方向映射
+  var KEYS = {
+    ArrowUp: [0, -70], KeyW: [0, -70],
+    ArrowDown: [0, 70], KeyS: [0, 70],
+    ArrowLeft: [-70, 0], KeyA: [-70, 0],
+    ArrowRight: [70, 0], KeyD: [70, 0]
+  };
+  window.addEventListener('keydown', function (e) {
+    var d = KEYS[e.code];
+    if (!d) return;
+    e.preventDefault();
+    var cx = 195, cy = 500;
+    tx('start', cx, cy);
+    tx('move', cx + d[0], cy + d[1]);
+    tx('end', cx + d[0], cy + d[1]);
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { if (handlers.hide) handlers.hide(); }
+    else { if (handlers.show) handlers.show(); }
+  });
+
+  function fit() {
+    var s = Math.min(window.innerWidth / W, window.innerHeight / H);
+    stage.style.transform = 'scale(' + s + ')';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+
+  // 供自动化验证使用
+  window.__tx = tx;
+  window.__tap = function (x, y) { tx('start', x, y); tx('end', x, y); };
+  window.__swipe = function (x, y, dx, dy) {
+    tx('start', x, y); tx('move', x + dx, y + dy); tx('end', x + dx, y + dy);
+  };
+})();
+</script>
+<script src="./game.js"></script>
+</body>
+</html>
