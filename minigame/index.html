@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#04121a">
 <link rel="icon" type="image/png" href="./assets/icon.png">
-<title>别掉海里 · Don't Drop</title>
+<title>Don't Drop</title>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #04121a; }
@@ -27,6 +27,23 @@
 <div id="stage"></div>
 <script>
 (function () {
+  // 网页版面向国际玩家：首次访问默认英文。
+  // 游戏内「设置 → 语言」切换后会把偏好写回同一存档，此处不再覆盖，
+  // 因此老玩家的中文选择、签到与通关进度都会保留。
+  // 注：本目录下的 game.js 是网页版专用副本，加载页文案已英文化；
+  // 微信小游戏项目 block-roll-minigame/ 的源码与产物未改动，仍默认中文。
+  try {
+    var PK = 'profile.v1';
+    var raw = localStorage.getItem(PK);
+    var p = null;
+    try { p = raw ? JSON.parse(raw) : null; } catch (e) { p = null; }
+    if (!p || typeof p !== 'object' || Array.isArray(p)) p = {};
+    if (p.lang !== 'zh-CN' && p.lang !== 'en') {
+      p.lang = 'en';
+      localStorage.setItem(PK, JSON.stringify(p));
+    }
+  } catch (e) {}
+
   var W = 390, H = 844;
   var DPR = Math.min(window.devicePixelRatio || 1, 2);
   var STATUS = 44, HOMEBAR = 34;

@@ -1211,7 +1211,7 @@
   };
 
   // src/loading.ts
-  var TITLE = "\u522B\u6389\u6D77\u91CC";
+  var TITLE = "Don't Drop";
   var ADVISORY = "\u5065\u5EB7\u6E38\u620F\u5FE0\u544A\uFF1A\u62B5\u5236\u4E0D\u826F\u6E38\u620F\uFF0C\u62D2\u7EDD\u76D7\u7248\u6E38\u620F\u3002\u6CE8\u610F\u81EA\u6211\u4FDD\u62A4\uFF0C\u8C28\u9632\u53D7\u9A97\u4E0A\u5F53\u3002\u9002\u5EA6\u6E38\u620F\u76CA\u8111\uFF0C\u6C89\u8FF7\u6E38\u620F\u4F24\u8EAB\u3002\u5408\u7406\u5B89\u6392\u65F6\u95F4\uFF0C\u4EAB\u53D7\u5065\u5EB7\u751F\u6D3B\u3002";
   function roundRect2(ctx2, x, y, w, h, r) {
     const rr = Math.max(0, Math.min(r, w / 2, h / 2));
@@ -1275,8 +1275,8 @@
     /** 橙金渐变 + 白描边 + 深色投影的立体标题，逐字排版以模拟字间距 */
     drawTitle() {
       const { ctx: ctx2, w, h, scale: s } = this;
-      const fontSize = 58 * s;
-      const spacing = 5 * s;
+      const fontSize = 42 * s;
+      const spacing = 2 * s;
       const cy = h * 0.6;
       ctx2.save();
       ctx2.font = `900 ${fontSize}px "HYZhongHeiTi-197", "Dengb", "Microsoft YaHei", sans-serif`;
