@@ -738,18 +738,26 @@
         ctx2.fillStyle = isCur ? ACCENT : isDone ? "#8fe3b0" : isOpen ? "rgba(63,208,201,0.5)" : "rgba(255,255,255,0.16)";
         ctx2.fill();
       }
-      const bw = Math.min(240, w - 72);
+      const enabled = card.unlocked;
+      const playLabel = enabled ? card.cleared ? this.t("playAgain") : this.t("startLevel") : this.t("startLocked");
+      // 背景宽度随文案自适应：先量文字再加内边距；超过可用宽度时逐级缩小字号
+      const maxW = w - 72;
+      let labelFont = 16;
+      ctx2.font = `bold ${labelFont}px sans-serif`;
+      while (ctx2.measureText(playLabel).width + 40 > maxW && labelFont > 12) {
+        labelFont -= 1;
+        ctx2.font = `bold ${labelFont}px sans-serif`;
+      }
+      const bw = Math.min(Math.max(240, Math.ceil(ctx2.measureText(playLabel).width) + 40), maxW);
       const bh = 48;
       const bx = (w - bw) / 2;
       const by = layout.bottom - bh - 16;
-      const enabled = card.unlocked;
       ctx2.fillStyle = enabled ? "rgba(63,208,201,0.92)" : BTN_DISABLED;
       roundRect(ctx2, bx, by, bw, bh, 10);
       ctx2.fill();
       ctx2.textAlign = "center";
-      ctx2.font = "bold 16px sans-serif";
+      ctx2.font = `bold ${labelFont}px sans-serif`;
       ctx2.fillStyle = enabled ? "#04201f" : "rgba(255,255,255,0.35)";
-      const playLabel = enabled ? card.cleared ? this.t("playAgain") : this.t("startLevel") : this.t("startLocked");
       ctx2.fillText(playLabel, w / 2, by + bh / 2);
       this.buttons.push({ action: "selectPlay", x: bx, y: by, w: bw, h: bh, label: this.t("startLevel"), enabled });
     }
