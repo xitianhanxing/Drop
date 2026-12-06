@@ -1,0 +1,25 @@
+{
+  "name": "block-roll",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "滚动方块解谜游戏：竖立进洞，脆格会塌。原创实现，可直接改造。",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "gen": "tsx tools/gen-levels.ts",
+    "test": "tsx --test tests/rules.test.ts tests/game.test.ts tests/levels.test.ts tests/session.test.ts",
+    "lint": "eslint src tests tools",
+    "check": "npm run lint && npm run test && npm run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.10.0",
+    "eslint": "^10.14.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0",
+    "typescript-eslint": "^8.72.1",
+    "vite": "^8.3.6"
+  }
+}

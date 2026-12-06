@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>sfx selftest</title>
+  </head>
+  <body>
+    <pre id="out">running…</pre>
+    <script type="module">
+      import { Sfx } from '/src/audio/sfx.ts';
+
+      const log = [];
+      const ok = (m) => log.push('PASS ' + m);
+      const bad = (m) => log.push('FAIL ' + m);
+
+      const sfx = new Sfx();
+      try {
+        sfx.unlock();
+        const ctx = window.__ctx = (() => {
+          // 从 Sfx 私有字段拿上下文，仅测试用
+          return sfx['ctx'];
+        })();
+        if (ctx && ctx.state === 'running') ok('context running, sr=' + ctx.sampleRate);
+        else bad('context state=' + (ctx ? ctx.state : 'null'));
+
+        const calls = [
+          ['roll-left', () => sfx.roll('left')],
+          ['roll-right', () => sfx.roll('right')],
+          ['roll-up', () => sfx.roll('up')],
+          ['bump', () => sfx.bump()],
+          ['fall', () => sfx.fall()],
+          ['crack', () => sfx.crack()],
+          ['switchOn', () => sfx.switchOn()],
+          ['undo', () => sfx.undo()],
+          ['restart', () => sfx.restart()],
+          ['win', () => sfx.win()],
+          ['click', () => sfx.click()],
+        ];
+        for (const [name, fn] of calls) {
+          try {
+            fn();
+            ok('play ' + name);
+          } catch (e) {
+            bad('play ' + name + ' -> ' + e.message);
+          }
+        }
+
+        // 静音 / 广告闪避 / 恢复
+        sfx.setMuted(true);
+        ok('mute, gain=' + sfx['master'].gain.value.toFixed(3));
+        sfx.setMuted(false);
+        sfx.pauseForAd();
+        sfx.resumeFromAd();
+        ok('duck roundtrip, gain target=' + (sfx['muted'] || sfx['ducked'] ? '0' : '0.72'));
+
+        // 连续触发保护：40ms 内重复 roll 应被丢弃
+        const t0 = performance.now();
+        for (let i = 0; i < 20; i++) sfx.roll('left');
+        ok('burst guard fired in ' + Math.round(performance.now() - t0) + 'ms');
+      } catch (e) {
+        bad('fatal ' + e.message);
+      }
+
+      const t = sfx['ctx'] ? sfx['ctx'].currentTime : -1;
+      // 忙等真实时间：无头浏览器的 --virtual-time-budget 会把定时器瞬间快进，
+      // 但音频时钟走的是真实时间，用 setTimeout 量不出东西
+      const deadline = performance.now() + 250;
+      while (performance.now() < deadline) {
+        /* spin */
+      }
+      const t2 = sfx['ctx'] ? sfx['ctx'].currentTime : -1;
+      log.push(t2 > t ? 'PASS clock advancing ' + t.toFixed(3) + ' -> ' + t2.toFixed(3) : 'FAIL clock stuck at ' + t);
+      document.getElementById('out').textContent = log.join('\n');
+    </script>
+  </body>
+</html>

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b4a60'/%3E%3Crect x='9' y='4' width='14' height='24' rx='2' fill='%23b4763f'/%3E%3Crect x='11' y='6' width='4' height='20' fill='%23c98a4e'/%3E%3C/svg%3E" />
+    <title>别掉海里</title>
+  </head>
+  <body>
+    <div class="shell">
+      <header class="topbar">
+        <div class="brand">
+          <span class="dot"></span>
+          <span>别掉海里</span>
+        </div>
+        <div class="meta">
+          <span id="level-no">第 1 / 12 关</span>
+          <span class="sep"></span>
+          <span id="level-name">第一次翻滚</span>
+        </div>
+      </header>
+
+      <main class="stage">
+        <canvas id="game"></canvas>
+
+        <div class="swipe-indicator" id="swipe-line" aria-hidden="true"></div>
+        <div class="swipe-tip" id="swipe-tip" hidden>滑动屏幕也能移动</div>
+        <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+        <div class="hud">
+          <div class="stat">
+            <label>步数</label>
+            <strong id="moves">0</strong>
+          </div>
+          <div class="stat">
+            <label>最优</label>
+            <strong id="best">—</strong>
+          </div>
+        </div>
+
+        <div class="winpanel" id="winpanel" hidden>
+          <div class="winpanel-inner">
+            <h2>过 关</h2>
+            <p id="win-text">用 12 步完成</p>
+            <button id="btn-next" class="primary">下一关</button>
+            <button id="btn-replay" class="ghost">再来一次</button>
+          </div>
+        </div>
+      </main>
+
+      <footer class="controls">
+        <div class="tools">
+          <button id="btn-undo" class="ghost" title="撤销">撤销</button>
+          <button id="btn-restart" class="ghost" title="重来">重来</button>
+          <button id="btn-sound" class="ghost sound-toggle" title="音效已开启（M）" aria-label="音效开关" aria-pressed="true">
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+              <path class="spk" d="M4.5 9h3L12 5.4v13.2L7.5 15h-3z" />
+              <path class="wave" d="M15.4 8.7a4.6 4.6 0 0 1 0 6.6" />
+              <path class="wave" d="M18 6.2a8.2 8.2 0 0 1 0 11.6" />
+              <path class="slash" d="M4 20 20 4" />
+            </svg>
+          </button>
+          <span class="hint">方向键 / WASD / 滑动 滚动 · Z 撤销 · R 重来 · M 静音</span>
+        </div>
+
+        <div class="dpad">
+          <button class="pad up" data-dir="up" aria-label="上">▲</button>
+          <button class="pad left" data-dir="left" aria-label="左">◀</button>
+          <button class="pad right" data-dir="right" aria-label="右">▶</button>
+          <button class="pad down" data-dir="down" aria-label="下">▼</button>
+        </div>
+      </footer>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
