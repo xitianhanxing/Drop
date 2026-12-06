@@ -5,7 +5,7 @@
  */
 import './style.css';
 import { Sfx } from './audio/sfx';
-import { LocalPlatform } from './adapters/platform/local';
+import { PokiPlatform } from './adapters/platform/poki';
 import { AutoPlayer } from './app/autoplay';
 import type { Action } from './app/actions';
 import { DEFAULT_TIMING, Session } from './app/session';
@@ -51,8 +51,21 @@ const stage = $<HTMLElement>('.stage');
 const renderer = new Renderer(canvas);
 const sfx = new Sfx();
 const progress = new Progress();
-const platform = new LocalPlatform();
+const platform = new PokiPlatform();
 void platform.init();
+
+/** 广告期间锁住全部输入，避免广告播放时游戏还在响应按键 */
+let inputBlocked = false;
+let firstInputSeen = false;
+
+/** gameplayStart 必须在玩家第一次输入时发，不能在加载时发 */
+function noteFirstInput(): void {
+  if (firstInputSeen) return;
+  firstInputSeen = true;
+  platform.gameplayStart();
+}
+window.addEventListener('pointerdown', noteFirstInput, { passive: true });
+window.addEventListener('keydown', noteFirstInput);
 
 const hud = new Hud();
 const overlay = new Overlay();
@@ -85,16 +98,23 @@ function gotoLevel(i: number): void {
   // 本地平台永远返回 false，直接继续。
   const opened = platform.showAd('interstitial', {
     onOpen: () => {
+      inputBlocked = true;
       session.pause();
       sfx.pauseForAd();
     },
     onClose: () => {
+      inputBlocked = false;
       session.resume();
       sfx.resumeFromAd();
+      // 广告结束且玩家明确点了"下一关"，重新进入 gameplay
+      platform.gameplayStart();
       loadLevel(i);
     },
   });
-  if (!opened) loadLevel(i);
+  if (!opened) {
+    platform.gameplayStart();
+    loadLevel(i);
+  }
 }
 
 /* ---------- HUD ---------- */
@@ -141,6 +161,8 @@ function handleEvent(ev: SessionEvent): void {
       break;
     case 'win': {
       const def = LEVELS[session.levelIndex];
+      // 关卡结束属于 gameplay 中断，必须先停事件再弹面板
+      platform.gameplayStop();
       progress.recordBest(def.id, ev.moves);
       const isLast = session.levelIndex === LEVELS.length - 1;
       overlay.showWin(
@@ -167,6 +189,9 @@ function handleEvent(ev: SessionEvent): void {
 /* ---------- Action 分发（唯一的输入出口） ---------- */
 
 function handleAction(a: Action): void {
+  if (inputBlocked) return;
+  // 从通关面板撤销 / 重来，等于回到游玩；状态机保证不会连发两次 start
+  if (a.type === 'undo' || a.type === 'restart') platform.gameplayStart();
   if (a.type === 'toggleSound') {
     const muted = sfx.toggleMute();
     progress.setMuted(muted);
@@ -211,6 +236,13 @@ new ResizeObserver(() => renderer.resize()).observe(canvas);
 
 const requested = Number(params.get('level') ?? '1');
 loadLevel(Number.isFinite(requested) ? requested - 1 : 0);
+platform.gameLoadingFinished();
 if (params.has('play')) autoplay.start(session.game.board);
+
+// Poki 里游戏在 iframe 中，方向键 / 空格 / 滚轮会带着父页面滚动
+window.addEventListener('keydown', (ev) => {
+  if (['ArrowDown', 'ArrowUp', ' '].includes(ev.key)) ev.preventDefault();
+});
+window.addEventListener('wheel', (ev) => ev.preventDefault(), { passive: false });
 
 requestAnimationFrame(frame);

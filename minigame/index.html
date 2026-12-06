@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#04121a">
 <link rel="icon" type="image/png" href="./assets/icon.png">
 <title>Don't Drop</title>
+<!-- Poki 官方 SDK：构建里唯一的外部请求（Poki 自身 CSP 例外）。不可达时下方适配层自动降级为无广告。 -->
+<script defer src="https://game-cdn.poki.com/scripts/v2/poki-sdk.js"></script>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #04121a; }
@@ -43,6 +45,107 @@
       localStorage.setItem(PK, JSON.stringify(p));
     }
   } catch (e) {}
+
+  // ---- Poki SDK 适配层（仅网页版；微信小游戏包不含此段）----
+  // SDK 是 head 里的 defer 脚本，可能晚于本脚本就绪，最多轮询等待 2s。
+  // 拿不到 SDK / init 失败 / ?nosdk=1 时整体降级：广告位保持未配置，
+  // 游戏行为与未接入 SDK 时完全一致（提示「广告不可用」，不会白送奖励）。
+  var NO_SDK = location.search.indexOf('nosdk') >= 0;
+  var PS = {
+    sdk: null, ready: false, degraded: NO_SDK,
+    playing: false, inAd: false, firstInput: false,
+    loadingReported: false, queue: [], adSettled: false
+  };
+  window.__wxAdUnit = { interstitial: '', rewarded: '' };
+
+  function pkSend(fn) {
+    if (PS.degraded) return;
+    if (!PS.ready) { PS.queue.push(fn); return; }
+    if (!PS.sdk) return;
+    try { fn(PS.sdk); } catch (e) {}
+  }
+  function pkFlush() {
+    var q = PS.queue.splice(0);
+    for (var i = 0; i < q.length; i++) pkSend(q[i]);
+  }
+  function pkStart() {
+    if (PS.playing || PS.inAd) return;
+    PS.playing = true;
+    pkSend(function (s) { s.gameplayStart(); });
+  }
+  function pkStop() {
+    if (!PS.playing) return;
+    PS.playing = false;
+    pkSend(function (s) { s.gameplayStop(); });
+  }
+  function pkFirstInput() {
+    if (PS.firstInput) return;
+    PS.firstInput = true;
+    pkStart();
+  }
+
+  function pkWait(cb) {
+    if (NO_SDK) { cb(null); return; }
+    if (window.PokiSDK) { cb(window.PokiSDK); return; }
+    var waited = 0;
+    var tick = function () {
+      if (window.PokiSDK) { cb(window.PokiSDK); return; }
+      waited += 50;
+      if (waited >= 2000) { cb(null); return; }
+      setTimeout(tick, 50);
+    };
+    setTimeout(tick, 50);
+  }
+
+  pkWait(function (sdk) {
+    if (!sdk) { PS.degraded = true; PS.queue.length = 0; return; }
+    PS.sdk = sdk;
+    var onReady = function () {
+      PS.ready = true;
+      // 只有 SDK 真正就绪才启用广告位；否则游戏内广告入口按原样提示「不可用」
+      window.__wxAdUnit.rewarded = 'poki-interstitial';
+      pkFlush();
+    };
+    var onFail = function () {
+      PS.ready = true;
+      PS.degraded = true;
+      PS.queue.length = 0;
+    };
+    try { Promise.resolve(sdk.init()).then(onReady, onFail); }
+    catch (e) { onFail(); }
+  });
+
+  // 把游戏内已有的 WxPlatform 广告钩子桥接到 Poki 插屏。
+  // WxPlatform.showAd() 会先暂停游戏与音效（hooks.onOpen），再调 ad.show()，
+  // 并在 onClose 时恢复并结算奖励——复用这条链路，避免外部无法暂停 session。
+  var pkAd = {
+    _close: null, _error: null,
+    show: function () {
+      return new Promise(function (resolve) {
+        var done = function () {
+          if (PS.adSettled) return;
+          PS.adSettled = true;
+          PS.inAd = false;
+          resolve();
+          if (pkAd._close) {
+            try { pkAd._close({ isEnded: true }); } catch (e) {}
+          }
+          pkStart();
+        };
+        PS.adSettled = false;
+        pkStop();
+        PS.inAd = true;
+        if (PS.degraded || !PS.sdk || !PS.ready) { done(); return; }
+        try {
+          Promise.resolve(PS.sdk.commercialBreak(function () {})).then(done, done);
+        } catch (e) { done(); }
+        setTimeout(done, 10000); // SDK 不 resolve 时的兜底，防止游戏卡在暂停态
+      });
+    },
+    onClose: function (cb) { pkAd._close = cb; },
+    onError: function (cb) { pkAd._error = cb; },
+    destroy: function () {}
+  };
 
   var W = 390, H = 844;
   var DPR = Math.min(window.devicePixelRatio || 1, 2);
@@ -91,10 +194,12 @@
     onWindowResize: function (fn) { handlers.resize = fn; },
     vibrateShort: function () {},
     createInterstitialAd: function () { return null; },
-    createRewardedVideoAd: function () { return null; }
+    createRewardedVideoAd: function () { return pkAd; }
   };
 
   function tx(type, x, y) {
+    if (PS.inAd) return; // 广告期间屏蔽全部输入
+    if (type === 'start') pkFirstInput();
     var h = handlers[type];
     if (h) h({ touches: [{ clientX: x, clientY: y, identifier: 0 }] });
   }
@@ -152,7 +257,7 @@
   });
 
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) { if (handlers.hide) handlers.hide(); }
+    if (document.hidden) { pkStop(); if (handlers.hide) handlers.hide(); }
     else { if (handlers.show) handlers.show(); }
   });
 
@@ -162,6 +267,20 @@
   }
   window.addEventListener('resize', fit);
   fit();
+
+  // SDK 生命周期状态机：gameLoadingFinished 只在加载页真正 ready 后发一次；
+  // gameplayStart 必须由玩家首次输入触发；通关 / 回菜单 / 页面隐藏时发 gameplayStop。
+  setInterval(function () {
+    var d = window.__blockRollDebug && window.__blockRollDebug();
+    if (!d || !d.loading) return;
+    if (!PS.loadingReported && d.loading.phase === 'ready') {
+      PS.loadingReported = true;
+      pkSend(function (s) { s.gameLoadingFinished(); });
+    }
+    if (PS.inAd) return;
+    if (d.screen !== 'battle' || d.won) pkStop();
+    else if (PS.firstInput) pkStart();
+  }, 120);
 
   // 供自动化验证使用
   window.__tx = tx;

@@ -9,7 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "gen": "tsx tools/gen-levels.ts",
-    "test": "tsx --test tests/rules.test.ts tests/game.test.ts tests/levels.test.ts tests/session.test.ts",
+    "test": "tsx --test tests/rules.test.ts tests/game.test.ts tests/levels.test.ts tests/session.test.ts tests/poki.test.ts",
     "lint": "eslint src tests tools",
     "check": "npm run lint && npm run test && npm run build"
   },
